@@ -257,13 +257,14 @@ fun WaveView(
                     continue
                 }
                 val finger = fingers.first()
-                val d = finger.positionChange()
+                var d = finger.positionChange()
                 finger.consume()
                 if (pinching || d == Offset.Zero) continue
                 moved += d
                 if (horizontal == null) {
                     if (hypot(moved.x, moved.y) < slop / 2) continue
                     horizontal = abs(moved.x) >= abs(moved.y)
+                    d = moved // the start counts too, or what is dragged would trail the finger
                 }
                 // Away from the line the same movement counts for less, as in a scrubber.
                 val isTime = (held as? Grip.One)?.cursor?.isTime ?: (held as? Grip.Both)?.isTime
