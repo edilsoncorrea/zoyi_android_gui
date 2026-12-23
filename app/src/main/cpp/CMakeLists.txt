@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(zoyi CXX)
+file(GLOB DECODERS CONFIGURE_DEPENDS third_party/decode*.cpp openosc/src/*.cpp)
+add_library(zoyi SHARED jni.cpp decoder.cpp remote_control.cpp ${DECODERS})
+target_include_directories(zoyi PRIVATE openosc/include)
+target_compile_features(zoyi PRIVATE cxx_std_17)
+target_compile_options(zoyi PRIVATE -O2 -Wall)
+target_link_options(zoyi PRIVATE -Wl,-z,max-page-size=16384)
