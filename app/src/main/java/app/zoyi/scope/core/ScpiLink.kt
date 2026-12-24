@@ -95,7 +95,7 @@ class ScpiLink(private val transport: Transport, private val log: (String) -> Un
             }
             if (clean == true) return
         }
-        throw LinkClosed("o aparelho parou de responder")
+        throw NoAnswer("o aparelho parou de responder")
     }
 
     private suspend fun write(lines: List<String>) {

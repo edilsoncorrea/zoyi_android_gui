@@ -5,10 +5,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import java.io.IOException
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 typealias Op = suspend (ScpiLink) -> Unit
+
+private const val NO_METER = "a conexão abriu, mas o multímetro não respondeu. Ele precisa estar ligado à placa e com o OpenOSC"
 
 /**
  * The session with the meter: one loop that alternates the user's commands, the acquisition of the
@@ -79,7 +82,9 @@ class Meter(private val now: () -> Long = System::currentTimeMillis) {
         mode.value = ""
         try {
             link.open()
-            identity.value = link.query("*IDN?")
+            identity.value = try { link.query("*IDN?") } catch (e: IOException) {
+                if (e is ScpiTimeout || e is NoAnswer) throw NoAnswer(NO_METER) else throw e
+            }
             simulator.value = "SIMULATOR" in identity.value.uppercase()
             readMode(link)
             keepLinkOnModeChange(link)

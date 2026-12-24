@@ -57,6 +57,11 @@ class CoreTest {
         assertEquals("good", link.query("NEXT?"))
     }
 
+    @Test fun aModuleWithoutItsMeterSaysSo() = runBlocking {
+        val error = runCatching { Meter().run(Fake { null }) }.exceptionOrNull()
+        assertTrue("$error", error is NoAnswer && "multímetro não respondeu" in error.message!!)
+    }
+
     @Test fun frames() {
         val head = "7,1\nCHAN1,0,1,3,1,1e-6,-1e-6,0,0.1,20,128\n".toByteArray()
         val f = Frame.parse(head + byteArrayOf(148.toByte(), 158.toByte(), 148.toByte(), 148.toByte(), 138.toByte(), 148.toByte()))!!

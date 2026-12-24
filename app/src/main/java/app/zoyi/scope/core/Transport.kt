@@ -2,7 +2,10 @@ package app.zoyi.scope.core
 
 import java.io.IOException
 
-class LinkClosed(message: String) : IOException(message)
+open class LinkClosed(message: String) : IOException(message)
+
+/** The link is up, but nothing answers behind it. */
+class NoAnswer(message: String) : LinkClosed(message)
 
 /** A byte pipe to the meter: TCP, WebSocket or Bluetooth. One use: open once, close once. */
 interface Transport {

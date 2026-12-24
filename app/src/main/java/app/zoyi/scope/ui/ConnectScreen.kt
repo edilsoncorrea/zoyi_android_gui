@@ -86,7 +86,7 @@ fun ConnectScreen(vm: MainViewModel) {
         }
         Title("Bluetooth")
         Key(if (scanning) "Procurando..." else "Procurar aparelhos", Modifier.fillMaxWidth(), true, enabled = !scanning) { if (allowed()) scan++ else ask.launch(bluetoothPermissions) }
-        for (f in found.values.sortedByDescending { it.signal }) Device(f.name, "Sinal ${f.signal} dBm") { connect(Target(LinkKind.Bluetooth, f.address, f.name)) }
+        for (f in found.values.sortedByDescending { it.signal ?: Int.MIN_VALUE }) Device(f.name, f.signal?.let { "Sinal $it dBm" } ?: "Já pareado neste celular") { connect(Target(LinkKind.Bluetooth, f.address, f.name)) }
         problem?.let { Text(it, color = Ink.trigger, fontSize = 14.sp) }
         Title("Wi-Fi")
         OutlinedTextField(address, { address = it.trim() }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Endereço do aparelho") },
