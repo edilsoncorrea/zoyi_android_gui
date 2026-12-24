@@ -12,6 +12,16 @@ Projeto independente, sem vínculo com a ZOYI nem com o OpenOSC.
 > [simulador](https://github.com/edilsoncorrea/zoyi_esp32_simulator). Por Bluetooth, já foi usado com um ZT-702S de verdade
 > (vendido também como Aneng AOS02). O ZT-703S só foi testado em simulação.
 
+<p align="center">
+  <a href="docs/images/pt-scope.png"><img src="docs/images/pt-scope.png" width="19%" alt="Osciloscópio com cursores de tempo e de nível"></a>
+  <a href="docs/images/pt-multimeter.png"><img src="docs/images/pt-multimeter.png" width="19%" alt="Multímetro com gráfico"></a>
+  <a href="docs/images/pt-generator.png"><img src="docs/images/pt-generator.png" width="19%" alt="Controles do gerador"></a>
+  <a href="docs/images/pt-decoder.png"><img src="docs/images/pt-decoder.png" width="19%" alt="Mensagem UART decodificada"></a>
+  <a href="docs/images/pt-settings.png"><img src="docs/images/pt-settings.png" width="19%" alt="Ajustes do multímetro"></a>
+</p>
+
+*Os ajustes são de um ZT-702S real. As outras quatro telas mostram sinais do simulador.*
+
 ## O que faz
 
 - **Conexão:** Bluetooth LE com PIN, Wi-Fi por WebSocket ou TCP, reconexão automática.
