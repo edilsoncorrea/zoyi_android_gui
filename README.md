@@ -2,7 +2,7 @@
 
 **English** | [Português](README.pt-BR.md)
 
-Android app, in Kotlin, for the ZOYI ZT-702S and ZT-703S scope meters running the
+Android app, written in Kotlin, for the ZOYI ZT-702S and ZT-703S scope meters running the
 [OpenOSC](https://github.com/bve/OpenOSC) firmware. It follows the features of [zoyi_gui](https://github.com/fletto2/zoyi_gui), the desktop program.
 **It does not work with the meter's original firmware.**
 
@@ -10,7 +10,7 @@ Independent project, not affiliated with ZOYI or OpenOSC.
 
 > **Status:** in development. Communication and cursors pass automated tests against the
 > [simulator](https://github.com/edilsoncorrea/zoyi_esp32_simulator). Over Bluetooth, it has been used with a real ZT-702S
-> (also sold as the Aneng AOS02). The ZT-703S has not been tested yet.
+> (also sold as the Aneng AOS02). The ZT-703S has only been tested in simulation.
 
 ## What it does
 

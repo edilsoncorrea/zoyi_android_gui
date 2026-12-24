@@ -10,7 +10,7 @@ Projeto independente, sem vínculo com a ZOYI nem com o OpenOSC.
 
 > **Estado:** em desenvolvimento. A comunicação e os cursores passam em testes automáticos contra o
 > [simulador](https://github.com/edilsoncorrea/zoyi_esp32_simulator). Por Bluetooth, já foi usado com um ZT-702S de verdade
-> (vendido também como Aneng AOS02). O ZT-703S ainda não foi testado.
+> (vendido também como Aneng AOS02). O ZT-703S só foi testado em simulação.
 
 ## O que faz
 
