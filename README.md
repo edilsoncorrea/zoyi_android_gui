@@ -21,6 +21,9 @@ Projeto independente, sem vínculo com a ZOYI nem com o OpenOSC.
 - **Multímetro** com gráfico e gravação em CSV. **Gerador** com os controles que o aparelho tiver.
 - **Decodificador:** UART, RS-232, RS-485, I²C, SPI, CAN, LIN, DMX512, Modbus RTU, 1-Wire, MDIO, WS2812, infravermelho, CRSF, SBUS, DShot,
   MAVLink e PWM/servo. I²C, SPI e MDIO precisam dos dois canais do 703S.
+- **Ajustes** do próprio multímetro (tela, energia, teclas, USB): o app mostra os que o aparelho tem.
+- **Bateria**: tensão, percentual, carga e tempo restante, com o firmware publicado do OpenOSC. Exige ligar no multímetro
+  Settings > Device > Power > Battery log, a cada vez que ele é ligado. O valor muda uma vez por minuto.
 - **Console** de comandos SCPI e exportação em CSV.
 
 **Ainda não:** cabo USB, FFT e Bode do aparelho, menus do aparelho, guia de calibração.

@@ -23,6 +23,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.zoyi.scope.core.PowerSource
 import app.zoyi.scope.ui.*
 
 class MainActivity : ComponentActivity() {
@@ -39,7 +40,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) vm.meter.paused = !vm.logging.value }
 }
 
-private enum class Page(val title: String, val mode: String?) { Scope("Osciloscópio", "SCOP"), Dmm("Multímetro", "DMM"), Gen("Gerador", "GEN"), Decoder("Decodificador", "SCOP"), Console("Console", null) }
+private enum class Page(val title: String, val mode: String?) { Scope("Osciloscópio", "SCOP"), Dmm("Multímetro", "DMM"), Gen("Gerador", "GEN"), Decoder("Decodificador", "SCOP"), Settings("Ajustes", null), Console("Console", null) }
 
 @Composable
 private fun App(vm: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
@@ -47,6 +48,7 @@ private fun App(vm: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
     val mode by vm.meter.mode.collectAsStateWithLifecycle()
     val notice by vm.notice.collectAsStateWithLifecycle()
     val target by vm.target.collectAsStateWithLifecycle()
+    val battery by vm.meter.battery.collectAsStateWithLifecycle()
     val snack = remember { SnackbarHostState() }
     var page by rememberSaveable { mutableStateOf(Page.Scope) }
     val connected = state == LinkState.On && mode.isNotEmpty()
@@ -72,6 +74,7 @@ private fun App(vm: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
     Scaffold(containerColor = Ink.background, snackbarHost = { SnackbarHost(snack) }, topBar = {
         if (connected) Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            battery?.let { b -> Key(if (b.source == PowerSource.Charging) "⚡ ${b.percent} %" else "Bat. ${b.percent} %", on = b.low, color = Ink.bad) { page = Page.Settings } }
             for (p in Page.entries) Key(p.title, on = p == page) { page = p; if (p.mode != null && p.mode != mode) vm.meter.selectMode(p.mode) }
             Key("Desconectar ${target?.name.orEmpty()}") { vm.disconnect() }
         }
@@ -82,6 +85,7 @@ private fun App(vm: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
                 Page.Dmm -> DmmScreen(vm)
                 Page.Gen -> GenScreen(vm)
                 Page.Decoder -> DecoderScreen(vm) { page = Page.Scope }
+                Page.Settings -> SettingsScreen(vm)
                 Page.Console -> ConsoleScreen(vm)
             }
         }

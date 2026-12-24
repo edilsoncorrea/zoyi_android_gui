@@ -31,6 +31,7 @@ private val SERVICE = UUID.fromString("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
 private val TO_METER = UUID.fromString("6E400002-B5A3-F393-E0A9-E50E24DCCA9E")
 private val FROM_METER = UUID.fromString("6E400003-B5A3-F393-E0A9-E50E24DCCA9E")
 private const val ATTEMPTS = 3
+private const val PAIRING_VARIANT_PASSKEY = 1 // hidden in the SDK
 private const val MODULE_FULL = 0x11 // ATT: insufficient resources
 private val NOTIFY = UUID.fromString("00002902-0000-1000-8000-00805F9B34FB")
 
@@ -72,6 +73,7 @@ class BleTransport(private val context: Context, private val address: String, pr
     @Volatile private var written = CompletableDeferred<Int>()
     @Volatile private var sized = CompletableDeferred<Boolean>()
     @Volatile private var bonded = CompletableDeferred<Boolean>()
+    @Volatile private var pinAsked = false
     @Volatile private var lost: String? = null
 
     override suspend fun open(onData: (ByteArray) -> Unit, onClosed: (String) -> Unit) {
@@ -130,9 +132,14 @@ class BleTransport(private val context: Context, private val address: String, pr
         gatt = g
         step(20_000, "o aparelho não respondeu") { connected.await() }
         if (device.bondState != BluetoothDevice.BOND_BONDED) {
-            status("pareando: digite o PIN que o aparelho mostra")
+            status("pareando")
             if (device.bondState == BluetoothDevice.BOND_NONE) device.createBond()
-            if (!step(90_000, "o pareamento não terminou") { bonded.await() }) throw LinkClosed("pareamento recusado: confira o PIN")
+            val paired = withTimeoutOrNull(90_000) { bonded.await() }
+            // A module that still keeps an older pairing ignores the request: the phone gives up without ever asking the PIN.
+            if (paired != true) throw LinkClosed(
+                if (pinAsked) "o pareamento não terminou. Confira o PIN na tela do multímetro e tente de novo"
+                else "a placa não aceitou parear. No multímetro, em Settings > Wireless Module > Bluetooth, " +
+                    "desligue e ligue o Bluetooth LE e tente de novo em até 1 minuto")
             delay(500) // some phones drop the first request right after pairing
         }
         status("preparando")
@@ -202,15 +209,24 @@ class BleTransport(private val context: Context, private val address: String, pr
             override fun onReceive(c: Context, intent: Intent) {
                 @Suppress("DEPRECATION") val d = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
                 if (d?.address != device.address) return
+                if (intent.action == BluetoothDevice.ACTION_PAIRING_REQUEST) {
+                    val kind = intent.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, -1)
+                    if (kind == BluetoothDevice.PAIRING_VARIANT_PIN || kind == PAIRING_VARIANT_PASSKEY) {
+                        pinAsked = true
+                        status("digite o PIN que o multímetro mostra")
+                    }
+                    return
+                }
                 val state = intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, 0)
                 val before = intent.getIntExtra(BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, 0)
                 if (state == BluetoothDevice.BOND_BONDED) bonded.complete(true)
                 else if (state == BluetoothDevice.BOND_NONE && before == BluetoothDevice.BOND_BONDING) bonded.complete(false)
             }
         }
+        val events = IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED).apply { addAction(BluetoothDevice.ACTION_PAIRING_REQUEST) }
         // System broadcast: it reaches a receiver that is not exported.
-        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(r, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), Context.RECEIVER_NOT_EXPORTED)
-        else context.registerReceiver(r, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED))
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(r, events, Context.RECEIVER_NOT_EXPORTED)
+        else context.registerReceiver(r, events)
         receiver = r
     }
 

@@ -11,6 +11,10 @@ import kotlin.math.roundToInt
 
 typealias Op = suspend (ScpiLink) -> Unit
 
+private const val SETTINGS_AT_ONCE = 6
+private const val LOG_NAME = "BATTERY.CSV"
+private const val LOG_MOST = 128L shl 10
+private val RATES = listOf("display.show_fps", "display.show_sample_rate")
 private const val NO_METER = "a conexão abriu, mas o multímetro não respondeu. Ele precisa estar ligado à placa e com o OpenOSC"
 
 /**
@@ -30,6 +34,9 @@ class Meter(private val now: () -> Long = System::currentTimeMillis) {
     val measures = MutableStateFlow<Map<Int, Measures>>(emptyMap())
     val dmm = MutableStateFlow(DmmState())
     val gen = MutableStateFlow(GenState())
+    val device = MutableStateFlow<List<DeviceSetting>?>(null) // null: not read yet; empty: this firmware has none
+    val battery = MutableStateFlow<Battery?>(null)
+    val batteryLog = MutableStateFlow(BatteryLog.Missing)
     val notices = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val console = MutableSharedFlow<String>(extraBufferCapacity = 256)
     @Volatile var paused = false
@@ -57,6 +64,12 @@ class Meter(private val now: () -> Long = System::currentTimeMillis) {
     private var lastOverview = 0L
     private var pollAt = 0
 
+    // The battery's log
+    private var logSize = -1L
+    private var logChanged = 0L
+    private var logDue = 0L
+    private var logRead = 0L
+
     /** Queues a command. The newest one of a [key] replaces the one still waiting, so a drag never piles up. */
     fun post(key: String, op: Op) = synchronized(ops) { ops.remove(key); ops[key] = op } // last in the order asked
     private fun pending(key: String) = synchronized(ops) { key in ops }
@@ -80,6 +93,10 @@ class Meter(private val now: () -> Long = System::currentTimeMillis) {
         overview.value = null
         measures.value = emptyMap()
         mode.value = ""
+        device.value = null
+        battery.value = null
+        batteryLog.value = BatteryLog.Missing
+        logSize = -1; logDue = 0; logRead = 0
         try {
             link.open()
             identity.value = try { link.query("*IDN?") } catch (e: IOException) {
@@ -126,6 +143,7 @@ class Meter(private val now: () -> Long = System::currentTimeMillis) {
     private suspend fun step(link: ScpiLink) {
         if (paused) { delay(300); link.takeIf { now() - lastMode > 3000 }?.let { readMode(it) }; return }
         if (now() - lastMode > 3000) readMode(link)
+        if (now() >= logDue) readBattery(link)
         when (mode.value) {
             "DMM" -> dmmStep(link)
             "GEN" -> genStep(link)
@@ -516,6 +534,90 @@ class Meter(private val now: () -> Long = System::currentTimeMillis) {
             } finally { result.complete(null) }
         }
         return result
+    }
+
+    // ---- The meter's settings and battery ----------------------------------------
+
+    /** Reads every setting this meter has and the app knows. The choices are asked only once per connection. */
+    fun loadSettings() = post("settings") { link ->
+        val known = device.value.orEmpty().associateBy { it.path }
+        val paths = known.keys.ifEmpty { settingList(link, "").map { it.trim('"') }.filter { SettingInfo.of(it) != null } }.toList()
+        val values = paths.chunked(SETTINGS_AT_ONCE).flatMap { part -> link.queries(part.map { "SYST:SET? \"$it\"" }) }
+        val read = ArrayList<DeviceSetting>()
+        for ((path, value) in paths zip values) {
+            if (value == "NAN") { staleErrors = true; continue }
+            val info = SettingInfo.of(path)!!
+            val choices = known[path]?.choices ?: if (value == "true" || value == "false" || info.range != null) emptyList() else info.fixed.ifEmpty { settingList(link, path) }
+            read += DeviceSetting(path, value, choices)
+        }
+        device.value = read
+    }
+
+    private suspend fun settingList(link: ScpiLink, path: String): List<String> {
+        val out = ArrayList<String>()
+        while (true) {
+            val (total, items) = SettingInfo.page(link.query("SYST:SET:KEYS? \"$path\",${out.size}")) ?: run { staleErrors = true; return out }
+            out += items
+            if (items.isEmpty() || out.size >= total) return out
+        }
+    }
+
+    /** The screen shows the new value at once; the meter's own answer then replaces it. */
+    fun setSetting(path: String, value: String) {
+        fun show(p: String, v: String) = device.update { list -> list?.map { if (it.path == p) it.copy(value = v) else it } }
+        show(path, value)
+        post("set:$path") { link ->
+            set(link, "SYST:SET \"$path\",$value")
+            // The two rates share one place on the meter: turning one on turns the other off.
+            for (p in if (path in RATES) RATES else listOf(path)) {
+                if (device.value?.none { it.path == p } != false) continue
+                val now = link.query("SYST:SET? \"$p\"")
+                if (now == "NAN") staleErrors = true else if (!pending("set:$p")) show(p, now)
+            }
+        }
+    }
+
+    /** The log gains a line a minute. Only a file seen growing is current: an older one may be of another day. */
+    private suspend fun readBattery(link: ScpiLink) {
+        logDue = now() + 20_000
+        val size = logFileSize(link) ?: return
+        if (size < 0) { battery.value = null; logSize = 0; batteryLog.value = BatteryLog.Missing; return }
+        if (size > LOG_MOST) { battery.value = null; logSize = size; batteryLog.value = BatteryLog.TooBig; return }
+        if (size == logSize) {
+            if (now() - logChanged > 200_000) { battery.value = null; batteryLog.value = BatteryLog.Waiting }
+            return
+        }
+        val first = logSize < 0
+        logSize = size
+        if (first) { logChanged = now(); batteryLog.value = BatteryLog.Waiting; return }
+        logChanged = now()
+        // A long log takes seconds over Bluetooth: it is then read less often.
+        if (battery.value != null && now() - logRead < size * 5) return
+        logRead = now()
+        val data = link.block("MMEM:DATA? \"LOGS/$LOG_NAME\"", timeoutMs = 10_000)
+        if (data == null) { staleErrors = true; return }
+        battery.value = Battery.parse(String(data, Charsets.ISO_8859_1))
+        batteryLog.value = if (battery.value == null) BatteryLog.Waiting else BatteryLog.Reading
+    }
+
+    /** Bytes of the log, -1 without one, null when this firmware cannot tell. */
+    private suspend fun logFileSize(link: ScpiLink): Long? {
+        var start = 0
+        while (true) {
+            val f = link.query("MMEM:CAT? \"LOGS\",$start").split(',')
+            val total = f[0].toIntOrNull()
+            val count = f.getOrNull(1)?.toIntOrNull()
+            if (total == null || count == null) { // NAN: no such command, or the memory is busy as a USB disk.
+                staleErrors = true
+                battery.value = null
+                batteryLog.value = BatteryLog.Unsupported
+                return null
+            }
+            val at = f.indexOfFirst { it.trim('"').equals(LOG_NAME, true) }
+            if (at > 0) return f.getOrNull(at + 1)?.toLongOrNull() ?: -1
+            start += count
+            if (count == 0 || start >= total) return -1
+        }
     }
 
     // ---- Multimeter ------------------------------------------------------------
