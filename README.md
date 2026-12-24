@@ -1,57 +1,60 @@
 # zoyi_android_gui
 
-*Android app for ZOYI ZT-702S and ZT-703S scope meters running OpenOSC, over Bluetooth LE and Wi-Fi.*
+**English** | [Português](README.pt-BR.md)
 
-App Android, em Kotlin, para os multímetros/osciloscópios ZOYI ZT-702S e ZT-703S com o firmware
-[OpenOSC](https://github.com/bve/OpenOSC). Segue as funções do [zoyi_gui](https://github.com/fletto2/zoyi_gui), do computador.
-**Não funciona com o firmware original do aparelho.**
+Android app, in Kotlin, for the ZOYI ZT-702S and ZT-703S scope meters running the
+[OpenOSC](https://github.com/bve/OpenOSC) firmware. It follows the features of [zoyi_gui](https://github.com/fletto2/zoyi_gui), the desktop program.
+**It does not work with the meter's original firmware.**
 
-Projeto independente, sem vínculo com a ZOYI nem com o OpenOSC.
+Independent project, not affiliated with ZOYI or OpenOSC.
 
-> **Estado:** em desenvolvimento. A comunicação e os cursores passam em testes automáticos contra o
-> [simulador](https://github.com/edilsoncorrea/zoyi_esp32_simulator). Ainda não foi testado com um aparelho de verdade.
+> **Status:** in development. Communication and cursors pass automated tests against the
+> [simulator](https://github.com/edilsoncorrea/zoyi_esp32_simulator). Over Bluetooth, it has been used with a real ZT-702S
+> (also sold as the Aneng AOS02). The ZT-703S has not been tested yet.
 
-## O que faz
+## What it does
 
-- **Conexão:** Bluetooth LE com PIN, Wi-Fi por WebSocket ou TCP, reconexão automática.
-- **Osciloscópio:** ondas ao vivo, Roll, zoom e deslocamento com a captura parada, visão do registro inteiro, persistência,
-  modo XY (703S), trigger, medidas e contador de frequência.
-- **Cursores** de tempo e de nível, arrastáveis: lupa, ajuste fino ao afastar o dedo, passos pelos botões − e +, os dois
-  juntos pela etiqueta Δ e encaixe opcional no sinal.
-- **Multímetro** com gráfico e gravação em CSV. **Gerador** com os controles que o aparelho tiver.
-- **Decodificador:** UART, RS-232, RS-485, I²C, SPI, CAN, LIN, DMX512, Modbus RTU, 1-Wire, MDIO, WS2812, infravermelho, CRSF, SBUS, DShot,
-  MAVLink e PWM/servo. I²C, SPI e MDIO precisam dos dois canais do 703S.
-- **Ajustes** do próprio multímetro (tela, energia, teclas, USB): o app mostra os que o aparelho tem.
-- **Bateria**: tensão, percentual, carga e tempo restante, com o firmware publicado do OpenOSC. Exige ligar no multímetro
-  Settings > Device > Power > Battery log, a cada vez que ele é ligado. O valor muda uma vez por minuto.
-- **Console** de comandos SCPI e exportação em CSV.
+- **Connection:** Bluetooth LE with a PIN, Wi-Fi over WebSocket or TCP, automatic reconnection.
+- **Oscilloscope:** live waveforms, Roll, zoom and pan on a stopped capture, whole-record overview, persistence,
+  XY mode (703S), trigger, measurements and frequency counter.
+- **Cursors** for time and level, draggable: magnifier, fine control by moving the finger away, steps with the − and + buttons, both
+  together by the Δ tag, and optional snapping to the signal.
+- **Multimeter** with a chart and CSV recording. **Generator** with the controls the meter has.
+- **Decoder:** UART, RS-232, RS-485, I²C, SPI, CAN, LIN, DMX512, Modbus RTU, 1-Wire, MDIO, WS2812, infrared, CRSF, SBUS, DShot,
+  MAVLink and PWM/servo. I²C, SPI and MDIO need the two channels of the 703S.
+- **Settings** of the multimeter itself (screen, power, keys, USB): the app shows the ones the meter has.
+- **Battery:** voltage, percentage, charging and time left, with the published OpenOSC firmware. It requires turning on
+  Settings > Device > Power > Battery log in the multimeter, each time it is switched on. The value changes once a minute.
+- **Console** for SCPI commands, and CSV export.
+- **English and Portuguese**, following the phone's language. On Android 13 or newer you can choose it for this app alone, in the Android settings.
 
-**Ainda não:** cabo USB, FFT e Bode do aparelho, menus do aparelho, guia de calibração.
+**Not yet:** USB cable, the meter's FFT and Bode, the meter's menus, calibration guide.
 
-## Compilar
+## Building
 
-Abra a pasta no Android Studio ou, com um JDK 17 ou 21:
+Open the folder in Android Studio or, with a JDK 17 or 21:
 
 ```
 gradlew :app:assembleDebug
 ```
 
-Testes, com ou sem um simulador na rede:
+Tests, with or without a simulator on the network:
 
 ```
 gradlew :app:testDebugUnitTest
 ```
 
-Defina antes `ZOYI_SIM=<endereço>:5025` para incluir os que conversam com o simulador (ele precisa estar em Wi-Fi).
+Set `ZOYI_SIM=<address>:5025` first to include the ones that talk to the simulator (it must be on Wi-Fi).
 
-## Organização
+## Layout
 
-- `core`: protocolo, aquisição, medidas e cursores, sem nada do Android.
-- `link`: Bluetooth, WebSocket e TCP.
-- `ui`: telas em Compose.
-- `cpp`: os decodificadores do `zoyi_gui` e do OpenOSC, chamados por JNI.
+- `core`: protocol, acquisition, measurements and cursors, with nothing from Android.
+- `link`: Bluetooth, WebSocket and TCP.
+- `ui`: screens in Compose.
+- `res/values` and `res/values-pt`: the texts in English and Portuguese. A test reports any missing translation.
+- `cpp`: the decoders of `zoyi_gui` and OpenOSC, called through JNI.
 
-[GNU GPL v3.0](LICENSE), a mesma do OpenOSC. Partes de outros projetos, com o aviso de cada um na pasta:
+[GNU GPL v3.0](LICENSE), the same as OpenOSC. Parts from other projects, each with its notice in its folder:
 
-- `app/src/main/cpp/openosc`: decodificadores do [OpenOSC](https://github.com/bve/OpenOSC), GPL v3.0.
-- `app/src/main/cpp/third_party`: decodificadores do [zoyi_gui](https://github.com/fletto2/zoyi_gui), MIT.
+- `app/src/main/cpp/openosc`: decoders from [OpenOSC](https://github.com/bve/OpenOSC), GPL v3.0.
+- `app/src/main/cpp/third_party`: decoders from [zoyi_gui](https://github.com/fletto2/zoyi_gui), MIT.

@@ -1,5 +1,6 @@
 package app.zoyi.scope.core
 
+import app.zoyi.scope.R
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -15,7 +16,6 @@ private const val SETTINGS_AT_ONCE = 6
 private const val LOG_NAME = "BATTERY.CSV"
 private const val LOG_MOST = 128L shl 10
 private val RATES = listOf("display.show_fps", "display.show_sample_rate")
-private const val NO_METER = "a conexão abriu, mas o multímetro não respondeu. Ele precisa estar ligado à placa e com o OpenOSC"
 
 /**
  * The session with the meter: one loop that alternates the user's commands, the acquisition of the
@@ -37,7 +37,7 @@ class Meter(private val now: () -> Long = System::currentTimeMillis) {
     val device = MutableStateFlow<List<DeviceSetting>?>(null) // null: not read yet; empty: this firmware has none
     val battery = MutableStateFlow<Battery?>(null)
     val batteryLog = MutableStateFlow(BatteryLog.Missing)
-    val notices = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val notices = MutableSharedFlow<Say>(extraBufferCapacity = 16)
     val console = MutableSharedFlow<String>(extraBufferCapacity = 256)
     @Volatile var paused = false
     @Volatile var points = 0 // per channel; 0: by the link
@@ -100,7 +100,7 @@ class Meter(private val now: () -> Long = System::currentTimeMillis) {
         try {
             link.open()
             identity.value = try { link.query("*IDN?") } catch (e: IOException) {
-                if (e is ScpiTimeout || e is NoAnswer) throw NoAnswer(NO_METER) else throw e
+                if (e is ScpiTimeout || e is NoAnswer) throw NoAnswer(say(R.string.no_meter)) else throw e
             }
             simulator.value = "SIMULATOR" in identity.value.uppercase()
             readMode(link)
@@ -194,7 +194,7 @@ class Meter(private val now: () -> Long = System::currentTimeMillis) {
         val error = link.query("SYST:ERR?", before)
         val code = error.substringBefore(',').trim().toIntOrNull() ?: 0
         if (code == 0) return true
-        notices.tryEmit("O aparelho recusou ${commands.joinToString()} (${error.substringAfter('"').trimEnd('"')})")
+        notices.tryEmit(say(R.string.refused, commands.joinToString(), error.substringAfter('"').trimEnd('"')))
         staleErrors = true // there may be more than one
         return false
     }
@@ -209,7 +209,7 @@ class Meter(private val now: () -> Long = System::currentTimeMillis) {
         val head = text.substringBefore(' ')
         when {
             Regex("WAV\\w*:(FRAM\\w*|DATA|VIEW|ENV\\w*)\\?", RegexOption.IGNORE_CASE).matches(head) || head.equals("DISP:DATA?", true) ->
-                console.tryEmit("< bloco de ${link.block(text)?.size ?: 0} bytes")
+                console.tryEmit("< block of ${link.block(text)?.size ?: 0} bytes")
             head.endsWith('?') -> link.query(text)
             else -> set(link, text)
         }

@@ -1,5 +1,6 @@
 package app.zoyi.scope.ui
 
+import app.zoyi.scope.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,12 +59,12 @@ fun <T> Choice(options: List<Pair<T, String>>, value: T?, modifier: Modifier = M
 @Composable
 fun Stepper(label: String, value: String, modifier: Modifier = Modifier, color: Color = Ink.text, enabled: Boolean = true, onValue: (() -> Unit)? = null, step: (Int) -> Unit) {
     Row(modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(9.dp)).background(Ink.panel).alpha(if (enabled) 1f else 0.4f), verticalAlignment = Alignment.CenterVertically) {
-        Repeat("−", "Diminuir $label", enabled) { step(-1) }
+        Repeat("−", tr(R.string.decrease, label), enabled) { step(-1) }
         Column(Modifier.weight(1f).then(if (onValue != null) Modifier.clickable(enabled, onClick = onValue) else Modifier), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, color = Ink.dim, fontSize = 11.sp, maxLines = 1)
             Text(value, color = color, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, textAlign = TextAlign.Center)
         }
-        Repeat("+", "Aumentar $label", enabled) { step(1) }
+        Repeat("+", tr(R.string.increase, label), enabled) { step(1) }
     }
 }
 
@@ -115,10 +116,10 @@ fun NumberDialog(title: String, start: String, unit: String, onDismiss: () -> Un
         onDismissRequest = onDismiss, title = { Text(title) },
         text = {
             OutlinedTextField(text, { text = it }, singleLine = true, suffix = { Text(unit) }, isError = value == null,
-                supportingText = { Text("Aceita m, µ, k e M: 20m, 1,5k") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
+                supportingText = { Text(tr(R.string.number_hint)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii))
         },
-        confirmButton = { TextButton({ value?.let(onValue); onDismiss() }, enabled = value != null) { Text("Aplicar") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancelar") } },
+        confirmButton = { TextButton({ value?.let(onValue); onDismiss() }, enabled = value != null) { Text(tr(R.string.apply)) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr(R.string.cancel)) } },
     )
 }
 

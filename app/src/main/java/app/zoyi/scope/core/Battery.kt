@@ -1,8 +1,9 @@
 package app.zoyi.scope.core
 
+import app.zoyi.scope.R
 import kotlin.math.roundToInt
 
-enum class PowerSource(val label: String) { Battery("na bateria"), Charging("carregando"), Full("carga completa") }
+enum class PowerSource(val label: Say) { Battery(say(R.string.on_battery)), Charging(say(R.string.charging)), Full(say(R.string.fully_charged)) }
 
 /**
  * The battery, from the log the meter writes while its "Battery log" is on (the published firmware has no command
@@ -52,7 +53,7 @@ data class Battery(val volts: Double, val percent: Int, val source: PowerSource,
             return Battery(last.volts, last.percent, last.source, last.low, (full * last.percent / 100).roundToInt(), measured)
         }
 
-        fun duration(minutes: Int) = if (minutes < 60) "$minutes min" else "${minutes / 60} h ${"%02d".format(minutes % 60)}"
+        fun duration(minutes: Int) = if (minutes < 60) "$minutes min" else "${minutes / 60} h ${minutes % 60} min"
     }
 }
 

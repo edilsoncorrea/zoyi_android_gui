@@ -1,37 +1,39 @@
 package app.zoyi.scope.core
 
-/** Order and default inputs of third_party/decode_*. The order is that of decoder.hpp. */
-enum class Protocol(val title: String, val lines: List<String>, val options: List<Option>, val difference: Boolean = false,
-                    val threshold: Double? = null, val inverted: Boolean = false) {
-    Uart("UART", listOf("RX"), uart(115200.0, 0.0)),
-    Rs232("RS-232", listOf("RX"), uart(9600.0, 0.0), threshold = 0.0, inverted = true),
-    Rs485("RS-485", listOf("A−B"), uart(9600.0, 0.0), difference = true, threshold = 0.0),
-    I2c("I²C", listOf("SCL", "SDA"), emptyList()),
-    Spi("SPI", listOf("CLK", "DATA"), listOf(Option("Modo", 0.0, listOf("0", "1", "2", "3")), Option("Bits por palavra", 8.0),
-        Option("Ordem", 1.0, listOf("LSB primeiro", "MSB primeiro")), Option("Pausa entre palavras, µs (0: automática)", 0.0))),
-    Can("CAN / CAN FD", listOf("RXD"), listOf(Option("Taxa, bit/s", 500000.0), Option("Ponto de amostra, %", 87.5),
-        Option("Taxa FD, bit/s", 2000000.0), Option("Ponto de amostra FD, %", 75.0))),
-    Lin("LIN", listOf("LIN"), listOf(Option("Taxa, bit/s", 19200.0), Option("Checksum", 0.0, listOf("Automático", "Clássico (1.x)", "Estendido (2.x)")))),
-    Dmx("DMX512", listOf("A−B"), listOf(Option("Conferir tempos", 1.0, listOf("Não", "Sim"))), difference = true, threshold = 0.0),
-    Modbus("Modbus RTU", listOf("A−B"), listOf(Option("Taxa, bit/s", 19200.0), Option("Paridade", 1.0, parity), Option("Bits de parada", 1.0),
-        Option("Tolerância do relógio, %", 0.0)), difference = true, threshold = 0.0),
-    OneWire("1-Wire", listOf("DQ"), emptyList()),
-    Mdio("MDIO", listOf("MDC", "MDIO"), listOf(Option("Margem na borda, amostras", 0.0))),
-    Ws2812("WS2812", listOf("DIN"), listOf(Option("Tipo", 0.0, listOf("WS2812 / WS2812B", "WS2812B-V5")))),
-    Ir("Infravermelho", listOf("OUT"), emptyList()),
-    Crsf("CRSF / ELRS", listOf("Sinal"), listOf(Option("Taxa, bit/s", 420000.0))),
-    Sbus("SBUS", listOf("Sinal"), emptyList(), inverted = true),
-    Dshot("DShot", listOf("Sinal"), listOf(Option("Modo", 0.0, listOf("Normal", "Bidirecional")))),
-    Mavlink("MAVLink", listOf("RX"), listOf(Option("Taxa, bit/s", 57600.0))),
-    Pwm("PWM / servo", listOf("Sinal"), emptyList());
+import app.zoyi.scope.R
 
-    class Option(val label: String, val value: Double, val choices: List<String> = emptyList())
+/** Order and default inputs of third_party/decode_*. The order is that of decoder.hpp. */
+enum class Protocol(val title: Say, val lines: List<Say>, val options: List<Option>, val difference: Boolean = false,
+                    val threshold: Double? = null, val inverted: Boolean = false) {
+    Uart(plain("UART"), listOf(plain("RX")), uart(115200.0, 0.0)),
+    Rs232(plain("RS-232"), listOf(plain("RX")), uart(9600.0, 0.0), threshold = 0.0, inverted = true),
+    Rs485(plain("RS-485"), listOf(plain("A−B")), uart(9600.0, 0.0), difference = true, threshold = 0.0),
+    I2c(plain("I²C"), listOf(plain("SCL"), plain("SDA")), emptyList()),
+    Spi(plain("SPI"), listOf(plain("CLK"), plain("DATA")), listOf(Option(say(R.string.opt_mode), 0.0, listOf(plain("0"), plain("1"), plain("2"), plain("3"))), Option(say(R.string.opt_word_bits), 8.0),
+        Option(say(R.string.opt_order), 1.0, listOf(say(R.string.lsb_first), say(R.string.msb_first))), Option(say(R.string.opt_word_gap), 0.0))),
+    Can(plain("CAN / CAN FD"), listOf(plain("RXD")), listOf(Option(say(R.string.opt_rate), 500000.0), Option(say(R.string.opt_sample_point), 87.5),
+        Option(say(R.string.opt_fd_rate), 2000000.0), Option(say(R.string.opt_fd_sample_point), 75.0))),
+    Lin(plain("LIN"), listOf(plain("LIN")), listOf(Option(say(R.string.opt_rate), 19200.0), Option(say(R.string.opt_checksum), 0.0, listOf(say(R.string.automatic), say(R.string.lin_classic), say(R.string.lin_enhanced))))),
+    Dmx(plain("DMX512"), listOf(plain("A−B")), listOf(Option(say(R.string.opt_check_timing), 1.0, listOf(say(R.string.no), say(R.string.yes)))), difference = true, threshold = 0.0),
+    Modbus(plain("Modbus RTU"), listOf(plain("A−B")), listOf(Option(say(R.string.opt_rate), 19200.0), Option(say(R.string.opt_parity), 1.0, parity), Option(say(R.string.opt_stop_bits), 1.0),
+        Option(say(R.string.opt_clock_tolerance), 0.0)), difference = true, threshold = 0.0),
+    OneWire(plain("1-Wire"), listOf(plain("DQ")), emptyList()),
+    Mdio(plain("MDIO"), listOf(plain("MDC"), plain("MDIO")), listOf(Option(say(R.string.opt_edge_margin), 0.0))),
+    Ws2812(plain("WS2812"), listOf(plain("DIN")), listOf(Option(say(R.string.opt_type), 0.0, listOf(plain("WS2812 / WS2812B"), plain("WS2812B-V5"))))),
+    Ir(say(R.string.infrared), listOf(plain("OUT")), emptyList()),
+    Crsf(plain("CRSF / ELRS"), listOf(say(R.string.line_signal)), listOf(Option(say(R.string.opt_rate), 420000.0))),
+    Sbus(plain("SBUS"), listOf(say(R.string.line_signal)), emptyList(), inverted = true),
+    Dshot(plain("DShot"), listOf(say(R.string.line_signal)), listOf(Option(say(R.string.opt_mode), 0.0, listOf(plain("Normal"), say(R.string.bidirectional))))),
+    Mavlink(plain("MAVLink"), listOf(plain("RX")), listOf(Option(say(R.string.opt_rate), 57600.0))),
+    Pwm(plain("PWM / servo"), listOf(say(R.string.line_signal)), emptyList());
+
+    class Option(val label: Say, val value: Double, val choices: List<Say> = emptyList())
 }
 
-private val parity = listOf("Nenhuma", "Par", "Ímpar", "Marca", "Espaço")
+private val parity = listOf(say(R.string.parity_none), say(R.string.parity_even), say(R.string.parity_odd), say(R.string.parity_mark), say(R.string.parity_space))
 private fun uart(baud: Double, parityIndex: Double) = listOf(
-    Protocol.Option("Taxa, bit/s", baud), Protocol.Option("Bits de dados", 8.0), Protocol.Option("Paridade", parityIndex, parity),
-    Protocol.Option("Bits de parada", 1.0), Protocol.Option("Ordem", 0.0, listOf("LSB primeiro", "MSB primeiro")))
+    Protocol.Option(say(R.string.opt_rate), baud), Protocol.Option(say(R.string.opt_data_bits), 8.0), Protocol.Option(say(R.string.opt_parity), parityIndex, parity),
+    Protocol.Option(say(R.string.opt_stop_bits), 1.0), Protocol.Option(say(R.string.opt_order), 0.0, listOf(say(R.string.lsb_first), say(R.string.msb_first))))
 
 class Event(val start: Double, val end: Double, val error: Boolean, val type: String, val data: String, val label: String)
 class Decoded(val protocol: Protocol, val channel: Int, val events: List<Event>, val notes: List<String>, val thresholds: FloatArray, val points: Int, val rate: Double)

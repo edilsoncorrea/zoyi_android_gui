@@ -13,7 +13,7 @@ class CoreTest {
         override val slow = false
         lateinit var data: (ByteArray) -> Unit
         val sent = ArrayList<String>()
-        override suspend fun open(onData: (ByteArray) -> Unit, onClosed: (String) -> Unit) { data = onData }
+        override suspend fun open(onData: (ByteArray) -> Unit, onClosed: (Say) -> Unit) { data = onData }
         override suspend fun write(data: ByteArray) {
             String(data).trim().split('\n').forEach { line ->
                 sent += line
@@ -59,7 +59,7 @@ class CoreTest {
 
     @Test fun aModuleWithoutItsMeterSaysSo() = runBlocking {
         val error = runCatching { Meter().run(Fake { null }) }.exceptionOrNull()
-        assertTrue("$error", error is NoAnswer && "multímetro não respondeu" in error.message!!)
+        assertTrue("$error", error is NoAnswer && error.say.id == R.string.no_meter)
     }
 
     @Test fun frames() {
@@ -101,6 +101,7 @@ class CoreTest {
     }
 
     @Test fun numbers() {
+        java.util.Locale.setDefault(java.util.Locale.US)
         assertEquals("1.250 kHz", si(1250.0, "Hz")); assertEquals("-3.300 V", si(-3.3, "V")); assertEquals("1.000 kV", si(999.99, "V"))
         assertEquals("200 µs", si(2e-4, "s", trim = true)); assertEquals("--", si(Double.NaN, "V")); assertEquals("0 V", si(0.0, "V"))
         assertEquals(1500.0, parseSi("1,5k")!!, 1e-9); assertEquals(0.02, parseSi("20 mV")!!, 1e-12); assertEquals(1e6, parseSi("1MHz")!!, 1e-3)

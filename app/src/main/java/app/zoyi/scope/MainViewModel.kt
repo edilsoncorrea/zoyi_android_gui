@@ -33,8 +33,8 @@ enum class LinkState { Off, Connecting, On }
 /** What the screen shows of the record while stopped. Null: the meter's own screen. */
 data class Window(val center: Double, val span: Double)
 
-enum class Persistence(val label: String, val seconds: Double) {
-    Off("Sem", 0.0), Short("0,5 s", 0.5), Long("2 s", 2.0), VeryLong("5 s", 5.0), Infinite("Infinita", Double.POSITIVE_INFINITY)
+enum class Persistence(val label: Say, val seconds: Double) {
+    Off(say(R.string.persistence_none), 0.0), Short(say(R.string.seconds, "½"), 0.5), Long(say(R.string.seconds, 2), 2.0), VeryLong(say(R.string.seconds, 5), 5.0), Infinite(say(R.string.persistence_infinite), Double.POSITIVE_INFINITY)
 }
 
 data class Display(val sinc: Boolean = true, val persistence: Persistence = Persistence.Off, val xy: Boolean = false)
@@ -44,11 +44,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val meter = Meter()
 
     val link = MutableStateFlow(LinkState.Off)
-    val status = MutableStateFlow("")
+    val status = MutableStateFlow<Say?>(null)
     val target = MutableStateFlow<Target?>(null)
     val recent = MutableStateFlow(store.getString("recent", "").orEmpty().lines().mapNotNull(Target::load))
     val autoReconnect = MutableStateFlow(store.getBoolean("auto", true))
-    val notice = MutableStateFlow<String?>(null)
+    val notice = MutableStateFlow<Say?>(null)
     val console = MutableStateFlow<List<String>>(emptyList())
     @Volatile var recordConsole = false
     private var job: Job? = null
@@ -117,27 +117,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             previous?.join()
             var everOn = false
             while (true) {
-                status.value = "conectando a ${to.name}"
-                val watch = launch { meter.mode.collect { if (it.isNotEmpty()) { link.value = LinkState.On; everOn = true; status.value = "" } } }
-                var failure: String? = null
+                status.value = say(R.string.connecting_to, to.name)
+                val watch = launch { meter.mode.collect { if (it.isNotEmpty()) { link.value = LinkState.On; everOn = true; status.value = null } } }
+                var failure: Say? = null
                 try {
                     meter.run(transport(to))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    failure = e.message ?: e.javaClass.simpleName
+                    failure = e.said()
                 } finally {
                     watch.cancel()
                 }
                 if (failure == null) break // left on request
                 // A first connection that fails is the user's to fix; a lost one comes back by itself.
-                if (!autoReconnect.value || !everOn) { notice.value = "Não conectou: $failure"; break }
+                if (!autoReconnect.value || !everOn) { notice.value = say(R.string.not_connected_because, failure); break }
                 link.value = LinkState.Connecting
-                status.value = "$failure; reconectando"
+                status.value = say(R.string.reconnecting, failure)
                 delay(1500)
             }
             link.value = LinkState.Off
-            status.value = ""
+            status.value = null
         }
     }
 
@@ -148,13 +148,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             running.cancel()
             running.join()
             link.value = LinkState.Off
-            status.value = ""
+            status.value = null
         }
     }
 
     private fun transport(t: Target): Transport {
         val context = getApplication<Application>()
-        if (t.kind == LinkKind.Bluetooth) return BleTransport(context, t.address) { status.value = "${t.name}: $it" }
+        if (t.kind == LinkKind.Bluetooth) return BleTransport(context, t.address) { status.value = say(R.string.named, t.name, it) }
         val host = t.address.substringBeforeLast(':', t.address)
         val port = t.address.substringAfterLast(':', "").toIntOrNull()
         return if (t.kind == LinkKind.Tcp) TcpTransport(wifiSockets(context), host, port ?: 5025) else WebSocketTransport(wifiSockets(context), host, port ?: 5026)
@@ -250,9 +250,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.Default) {
             try {
                 val record = meter.fetchRaw(points) { busy.value = it }.await()
-                if (record == null) { notice.value = "Não há captura para decodificar"; return@launch }
+                if (record == null) { notice.value = say(R.string.no_capture); return@launch }
                 val out = Decoder.run(p, record, sources, thresholds, inverts, options)
-                if (out == null) { notice.value = "Ligue os canais que este protocolo usa"; return@launch }
+                if (out == null) { notice.value = say(R.string.turn_on_channels); return@launch }
                 decodedSequence.value = record.sequence
                 decoded.value = out
             } finally { busy.value = null }
@@ -270,7 +270,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun saveDecoded(uri: Uri) = write(uri) { out ->
         val d = decoded.value ?: return@write false
-        out.write("inicio_s,fim_s,tipo,dados,erro\n".toByteArray())
+        out.write("start_s,end_s,type,data,error\n".toByteArray())
         for (e in d.events) out.write("${num(e.start)},${num(e.end)},${quoted(e.type)},${quoted(e.data)},${if (e.error) 1 else 0}\n".toByteArray())
         true
     }
@@ -281,7 +281,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun csv(out: OutputStream, f: Frame) {
         val w = out.bufferedWriter()
         val t = f.traces.first()
-        w.write("tempo_s" + f.traces.joinToString("") { if (it.high == null) ",ch${it.channel}_V" else ",ch${it.channel}_min_V,ch${it.channel}_max_V" } + "\n")
+        w.write("time_s" + f.traces.joinToString("") { if (it.high == null) ",ch${it.channel}_V" else ",ch${it.channel}_min_V,ch${it.channel}_max_V" } + "\n")
         for (i in 0 until f.traces.minOf { it.size }) {
             w.write(num(t.t0 + i * t.dt))
             for (x in f.traces) { w.write("," + num(x.low[i].toDouble())); x.high?.let { w.write("," + num(it[i].toDouble())) } }
@@ -293,20 +293,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun write(uri: Uri, body: (OutputStream) -> Boolean) = viewModelScope.launch(Dispatchers.IO) {
         notice.value = try {
             val good = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use(body) ?: false
-            if (good) "Arquivo salvo" else "Não havia dados para salvar"
-        } catch (e: Exception) { "Não foi possível salvar: ${e.message}" }
+            if (good) say(R.string.file_saved) else say(R.string.nothing_to_save)
+        } catch (e: Exception) { say(R.string.save_failed, e.said()) }
     }
 
     fun saveScreen(uri: Uri) = viewModelScope.launch {
         val bmp = meter.fetchScreen().await()
-        if (bmp == null) notice.value = "Este aparelho não envia a imagem da tela" else write(uri) { it.write(bmp); true }
+        if (bmp == null) notice.value = say(R.string.no_screen_image) else write(uri) { it.write(bmp); true }
     }
 
     fun startLog(uri: Uri) = viewModelScope.launch(Dispatchers.IO) {
         try {
-            log = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.also { it.write("hora,funcao,valor,unidade\n".toByteArray()) }
+            log = getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.also { it.write("time,function,value,unit\n".toByteArray()) }
             logging.value = log != null
-        } catch (e: Exception) { notice.value = "Não foi possível gravar: ${e.message}" }
+        } catch (e: Exception) { notice.value = say(R.string.log_failed, e.said()) }
     }
     fun stopLog() { logging.value = false; val f = log; log = null; viewModelScope.launch(Dispatchers.IO) { runCatching { f?.close() } } }
     private suspend fun writeLog(d: DmmState) {
@@ -314,8 +314,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val time = java.time.LocalDateTime.now().toString()
         val value = if (d.overload) "OL" else if (d.value.isFinite()) num(d.shown(d.value)) else ""
         withContext(Dispatchers.IO) {
-            try { f.write("$time,${d.function?.label},$value,${d.unit}\n".toByteArray()); f.flush() }
-            catch (e: Exception) { notice.value = "A gravação parou: ${e.message}"; stopLog() }
+            try { f.write("$time,${d.function?.tag},$value,${d.unit}\n".toByteArray()); f.flush() }
+            catch (e: Exception) { notice.value = say(R.string.log_stopped, e.said()); stopLog() }
         }
     }
 

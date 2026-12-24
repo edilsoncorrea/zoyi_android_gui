@@ -1,5 +1,9 @@
 package app.zoyi.scope.link
 
+import app.zoyi.scope.R
+import app.zoyi.scope.core.Say
+import app.zoyi.scope.core.plain
+import app.zoyi.scope.core.say
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -41,7 +45,7 @@ class TcpTransport(private val sockets: SocketFactory, private val host: String,
     override val slow = false
     private var socket: Socket? = null
 
-    override suspend fun open(onData: (ByteArray) -> Unit, onClosed: (String) -> Unit) = withContext(Dispatchers.IO) {
+    override suspend fun open(onData: (ByteArray) -> Unit, onClosed: (Say) -> Unit) = withContext(Dispatchers.IO) {
         val s = sockets.createSocket()
         socket = s
         s.connect(InetSocketAddress(host, port), CONNECT_MS)
@@ -55,15 +59,15 @@ class TcpTransport(private val sockets: SocketFactory, private val host: String,
                     if (n < 0) break
                     onData(part.copyOf(n))
                 }
-                "o aparelho encerrou a conexão"
-            } catch (e: Exception) { e.message ?: "conexão perdida" }
+                say(R.string.closed_by_device)
+            } catch (e: Exception) { e.message?.let(::plain) ?: say(R.string.connection_lost) }
             onClosed(why)
         }
         Unit
     }
 
     override suspend fun write(data: ByteArray) = withContext(Dispatchers.IO) {
-        val s = socket ?: throw LinkClosed("não conectado")
+        val s = socket ?: throw LinkClosed(say(R.string.not_connected))
         s.getOutputStream().write(data)
     }
 
@@ -75,9 +79,9 @@ class WebSocketTransport(private val sockets: SocketFactory, private val host: S
     private var client: OkHttpClient? = null
     private var socket: WebSocket? = null
 
-    override suspend fun open(onData: (ByteArray) -> Unit, onClosed: (String) -> Unit) {
+    override suspend fun open(onData: (ByteArray) -> Unit, onClosed: (Say) -> Unit) {
         val opened = CompletableDeferred<Unit>()
-        fun end(why: String) {
+        fun end(why: Say) {
             opened.completeExceptionally(LinkClosed(why))
             onClosed(why)
         }
@@ -88,15 +92,15 @@ class WebSocketTransport(private val sockets: SocketFactory, private val host: S
             override fun onOpen(webSocket: WebSocket, response: Response) { opened.complete(Unit) }
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) = onData(bytes.toByteArray())
             override fun onMessage(webSocket: WebSocket, text: String) = onData(text.toByteArray(Charsets.ISO_8859_1))
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null); end("o aparelho encerrou a conexão") }
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { webSocket.close(1000, null); end(say(R.string.closed_by_device)) }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = end(
-                if (response?.code == 409) "o aparelho já está em uso por outro programa" else t.message ?: "conexão perdida")
+                if (response?.code == 409) say(R.string.in_use) else t.message?.let(::plain) ?: say(R.string.connection_lost))
         })
-        withTimeoutOrNull(CONNECT_MS + 2000L) { opened.await() } ?: throw LinkClosed("$host não respondeu")
+        withTimeoutOrNull(CONNECT_MS + 2000L) { opened.await() } ?: throw LinkClosed(say(R.string.host_no_answer, host))
     }
 
     override suspend fun write(data: ByteArray) {
-        if (socket?.send(data.toByteString()) != true) throw LinkClosed("conexão perdida")
+        if (socket?.send(data.toByteString()) != true) throw LinkClosed(say(R.string.connection_lost))
     }
 
     override fun close() {

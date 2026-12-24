@@ -1,5 +1,6 @@
 package app.zoyi.scope.core
 
+import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
@@ -7,7 +8,17 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.round
 
-/** "12.34 mV". [digits] significant digits; "--" when there is no number. */
+private var separator: Pair<Locale, Char>? = null
+
+/** A number for the screen, with the decimal separator of the phone's language and always the digits 0 to 9. */
+fun fixed(value: Double, decimals: Int): String {
+    val here = Locale.getDefault()
+    val mark = separator?.takeIf { it.first == here }?.second
+        ?: (if (DecimalFormatSymbols.getInstance(here).decimalSeparator == ',') ',' else '.').also { separator = here to it }
+    return String.format(Locale.US, "%.${decimals}f", value).replace('.', mark)
+}
+
+/** For the screen: "12.34 mV" or "12,34 mV". [digits] significant digits; "--" when there is no number. */
 fun si(value: Double, unit: String, digits: Int = 4, trim: Boolean = false): String {
     if (!value.isFinite()) return "--"
     if (value == 0.0) return "0 $unit"
@@ -24,8 +35,8 @@ fun si(value: Double, unit: String, digits: Int = 4, trim: Boolean = false): Str
         power++
         rounded(power).let { mantissa = it.first; decimals = it.second }
     }
-    var text = String.format(Locale.US, "%.${decimals}f", mantissa)
-    if (trim && '.' in text) text = text.trimEnd('0').trimEnd('.')
+    var text = fixed(mantissa, decimals)
+    if (trim && decimals > 0) text = text.trimEnd('0').trimEnd('.', ',')
     return "$text ${arrayOf("p", "n", "µ", "m", "", "k", "M", "G")[power + 4]}$unit"
 }
 

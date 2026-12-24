@@ -18,7 +18,7 @@ class SimulatorTest {
         runBlocking(Dispatchers.Default) {
             val meter = Meter()
             val refused = java.util.Collections.synchronizedList(ArrayList<String>())
-            val watch = launch { meter.notices.collect { refused += it } }
+            val watch = launch { meter.notices.collect { refused += it.toString() } }
             val job = launch { meter.run(TcpTransport(SocketFactory.getDefault(), target.substringBefore(':'), target.substringAfter(':').toInt())) }
             try {
                 withTimeout(5000) { meter.mode.first { it.isNotEmpty() } }

@@ -1,10 +1,11 @@
 package app.zoyi.scope.core
 
+import app.zoyi.scope.R
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 
-class ScpiTimeout(command: String) : IOException("sem resposta a $command")
+class ScpiTimeout(command: String) : IOException("no answer to $command"), Said { override val say = say(R.string.no_answer_to, command) }
 
 /**
  * Commands and answers over a [Transport]. Not thread safe: one coroutine drives it, so an answer
@@ -22,7 +23,7 @@ class ScpiLink(private val transport: Transport, private val log: (String) -> Un
 
     suspend fun open() = transport.open({ chunks.trySend(it) }, { chunks.close(LinkClosed(it)) })
     fun close() {
-        chunks.close(LinkClosed("conexão encerrada"))
+        chunks.close(LinkClosed(say(R.string.connection_closed)))
         transport.close()
     }
 
@@ -95,7 +96,7 @@ class ScpiLink(private val transport: Transport, private val log: (String) -> Un
             }
             if (clean == true) return
         }
-        throw NoAnswer("o aparelho parou de responder")
+        throw NoAnswer(say(R.string.stopped_answering))
     }
 
     private suspend fun write(lines: List<String>) {

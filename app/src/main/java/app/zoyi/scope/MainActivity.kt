@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() { super.onStop(); if (!isChangingConfigurations) vm.meter.paused = !vm.logging.value }
 }
 
-private enum class Page(val title: String, val mode: String?) { Scope("Osciloscópio", "SCOP"), Dmm("Multímetro", "DMM"), Gen("Gerador", "GEN"), Decoder("Decodificador", "SCOP"), Settings("Ajustes", null), Console("Console", null) }
+private enum class Page(val title: Int, val mode: String?) { Scope(R.string.page_scope, "SCOP"), Dmm(R.string.page_dmm, "DMM"), Gen(R.string.page_gen, "GEN"), Decoder(R.string.page_decoder, "SCOP"), Settings(R.string.page_settings, null), Console(R.string.page_console, null) }
 
 @Composable
 private fun App(vm: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
@@ -64,7 +64,7 @@ private fun App(vm: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         if (wide) bars.hide(WindowInsetsCompat.Type.statusBars()) else bars.show(WindowInsetsCompat.Type.statusBars())
     }
-    LaunchedEffect(notice) { notice?.let { snack.showSnackbar(it); vm.notice.value = null } }
+    LaunchedEffect(notice) { notice?.let { snack.showSnackbar(it.on(view.context)); vm.notice.value = null } }
     // The mode may be changed on the meter itself: the page follows.
     LaunchedEffect(mode) {
         if (mode.isNotEmpty() && page.mode != null && page.mode != mode) page = Page.entries.first { it.mode == mode }
@@ -74,9 +74,9 @@ private fun App(vm: MainViewModel, keepScreenOn: (Boolean) -> Unit) {
     Scaffold(containerColor = Ink.background, snackbarHost = { SnackbarHost(snack) }, topBar = {
         if (connected) Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            battery?.let { b -> Key(if (b.source == PowerSource.Charging) "⚡ ${b.percent} %" else "Bat. ${b.percent} %", on = b.low, color = Ink.bad) { page = Page.Settings } }
-            for (p in Page.entries) Key(p.title, on = p == page) { page = p; if (p.mode != null && p.mode != mode) vm.meter.selectMode(p.mode) }
-            Key("Desconectar ${target?.name.orEmpty()}") { vm.disconnect() }
+            battery?.let { b -> Key(if (b.source == PowerSource.Charging) "⚡ ${b.percent} %" else tr(R.string.battery_short, b.percent), on = b.low, color = Ink.bad) { page = Page.Settings } }
+            for (p in Page.entries) Key(tr(p.title), on = p == page) { page = p; if (p.mode != null && p.mode != mode) vm.meter.selectMode(p.mode) }
+            Key(tr(R.string.disconnect, target?.name.orEmpty())) { vm.disconnect() }
         }
     }) { inner ->
         Box(Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding()) {

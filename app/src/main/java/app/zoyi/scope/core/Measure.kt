@@ -1,18 +1,19 @@
 package app.zoyi.scope.core
 
+import app.zoyi.scope.R
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-enum class Reading(val tag: String, val title: String, val unit: String) {
-    Frequency("f", "Frequência", "Hz"), Vpp("Vpp", "Pico a pico", "V"), Rms("RMS", "Valor eficaz", "V"),
-    Period("T", "Período", "s"), Mean("Méd", "Média", "V"), Min("Mín", "Mínimo", "V"), Max("Máx", "Máximo", "V"),
-    AcRms("CA", "Eficaz sem a média", "V"), Duty("Duty", "Ciclo de trabalho", "%"), Pulses("n", "Pulsos na tela", ""),
-    Amplitude("Amp", "Topo menos base", "V"), Top("Topo", "Nível alto", "V"), Base("Base", "Nível baixo", "V");
+enum class Reading(val tag: Say, val title: Say, val unit: String) {
+    Frequency(plain("f"), say(R.string.gen_frequency), "Hz"), Vpp(plain("Vpp"), say(R.string.rd_vpp), "V"), Rms(plain("RMS"), say(R.string.rd_rms), "V"),
+    Period(plain("T"), say(R.string.rd_period), "s"), Mean(say(R.string.rd_mean_tag), say(R.string.rd_mean), "V"), Min(say(R.string.rd_min_tag), say(R.string.rd_min), "V"), Max(say(R.string.rd_max_tag), say(R.string.rd_max), "V"),
+    AcRms(say(R.string.rd_ac_tag), say(R.string.rd_ac), "V"), Duty(plain("Duty"), say(R.string.rd_duty), "%"), Pulses(plain("n"), say(R.string.rd_pulses), ""),
+    Amplitude(plain("Amp"), say(R.string.rd_amplitude), "V"), Top(say(R.string.rd_top_tag), say(R.string.rd_top), "V"), Base(plain("Base"), say(R.string.rd_base), "V");
 
     fun format(v: Double?): String = when {
         v == null || !v.isFinite() -> "--"
         this == Pulses -> v.toLong().toString()
-        this == Duty -> String.format(java.util.Locale.US, "%.1f %%", v)
+        this == Duty -> fixed(v, 1) + " %"
         else -> si(v, unit)
     }
 }

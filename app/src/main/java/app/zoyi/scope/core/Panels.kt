@@ -1,14 +1,18 @@
 package app.zoyi.scope.core
 
+import app.zoyi.scope.R
 import java.util.Locale
 
 /** The meter's functions, in the order of the number SYST:DMM:RES? answers. */
-enum class DmmFunction(val label: String, val command: String, val unit: String) {
+/** [tag] names it in files, the same in every language. */
+enum class DmmFunction(val tag: String, val command: String, val unit: String, text: Int = 0) {
     VoltsDc("V DC", "CONF:VOLT:DC", "V"), VoltsAc("V AC", "CONF:VOLT:AC", "V"), Resistance("Ω", "CONF:RES", "Ω"),
-    Continuity("Contin.", "CONF:CONT", "Ω"), Diode("Diodo", "CONF:DIOD", "V"), Capacitance("Capac.", "CONF:CAP", "F"),
+    Continuity("CONT", "CONF:CONT", "Ω", R.string.fn_continuity), Diode("DIODE", "CONF:DIOD", "V", R.string.fn_diode), Capacitance("CAP", "CONF:CAP", "F", R.string.fn_capacitance),
     AmpsDc("A DC", "CONF:CURR:DC", "A"), AmpsAc("A AC", "CONF:CURR:AC", "A"), MilliVoltsDc("mV DC", "CONF:MVOL:DC", "V"),
     MilliVoltsAc("mV AC", "CONF:MVOL:AC", "V"), MilliAmpsDc("mA DC", "CONF:MCUR:DC", "A"), MilliAmpsAc("mA AC", "CONF:MCUR:AC", "A"),
-    Temperature("Temp.", "CONF:TEMP", "°C"),
+    Temperature("TEMP", "CONF:TEMP", "°C", R.string.fn_temperature);
+
+    val label = if (text == 0) plain(tag) else say(text)
 }
 
 data class DmmState(
@@ -32,7 +36,7 @@ data class DmmState(
     fun shown(v: Double) = if (function == DmmFunction.Temperature && fahrenheit) v * 1.8 + (if (relative) 0.0 else 32.0) else v
     fun text(v: Double) = when {
         !v.isFinite() -> "--"
-        function == DmmFunction.Temperature -> String.format(Locale.US, "%.1f %s", shown(v), unit)
+        function == DmmFunction.Temperature -> fixed(shown(v), 1) + " " + unit
         else -> si(v, unit, 5)
     }
 
@@ -62,17 +66,17 @@ data class DmmState(
 }
 
 /** What a setting of the generator page is sent and read with. */
-enum class GenField(val label: String, val command: String, val unit: String, val low: Double, val high: Double, val kinds: String) {
-    Frequency("Frequência", "SOUR:FREQ", "Hz", 0.1, 25e6, "PIN DAC AWG"),
-    Duty("Duty", "SOUR:PULS:DCYC", "%", 0.1, 99.9, "PIN DAC AWG"),
-    Amplitude("Amplitude (pico)", "SOUR:VOLT", "V", 0.0, 2.5, "AWG"),
-    Offset("Offset", "SOUR:VOLT:OFFS", "V", -2.5, 2.5, "AWG"),
-    Symmetry("Simetria da rampa", "SOUR:FUNC:RAMP:SYMM", "%", 0.0, 100.0, "AWG"),
-    Rise("Trapézio: subida", "SOUR:TRAP:RISE", "%", 0.0, 100.0, "AWG"),
-    High("Trapézio: topo", "SOUR:TRAP:HIGH", "%", 0.0, 100.0, "AWG"),
-    Fall("Trapézio: descida", "SOUR:TRAP:FALL", "%", 0.0, 100.0, "AWG"),
-    Low("Código baixo", "SOUR:LEV:LOW", "", 0.0, 4095.0, "DAC"),
-    Top("Código alto", "SOUR:LEV:HIGH", "", 0.0, 4095.0, "DAC");
+enum class GenField(val label: Say, val command: String, val unit: String, val low: Double, val high: Double, val kinds: String) {
+    Frequency(say(R.string.gen_frequency), "SOUR:FREQ", "Hz", 0.1, 25e6, "PIN DAC AWG"),
+    Duty(say(R.string.gen_duty), "SOUR:PULS:DCYC", "%", 0.1, 99.9, "PIN DAC AWG"),
+    Amplitude(say(R.string.gen_amplitude), "SOUR:VOLT", "V", 0.0, 2.5, "AWG"),
+    Offset(say(R.string.gen_offset), "SOUR:VOLT:OFFS", "V", -2.5, 2.5, "AWG"),
+    Symmetry(say(R.string.gen_symmetry), "SOUR:FUNC:RAMP:SYMM", "%", 0.0, 100.0, "AWG"),
+    Rise(say(R.string.gen_rise), "SOUR:TRAP:RISE", "%", 0.0, 100.0, "AWG"),
+    High(say(R.string.gen_high), "SOUR:TRAP:HIGH", "%", 0.0, 100.0, "AWG"),
+    Fall(say(R.string.gen_fall), "SOUR:TRAP:FALL", "%", 0.0, 100.0, "AWG"),
+    Low(say(R.string.gen_low_code), "SOUR:LEV:LOW", "", 0.0, 4095.0, "DAC"),
+    Top(say(R.string.gen_high_code), "SOUR:LEV:HIGH", "", 0.0, 4095.0, "DAC");
 
     fun format(v: Double) = when {
         this == Low || this == Top -> String.format(Locale.US, "%.0f", v)
@@ -86,8 +90,8 @@ data class GenState(
     val startup: String = "", val values: Map<GenField, Double> = emptyMap(),
 ) {
     companion object {
-        val names = linkedMapOf("SIN" to "Senoide", "SQU" to "Quadrada", "TRI" to "Triângulo", "HALF" to "Meia senoide",
-            "POS" to "Senoide positiva", "RAMP" to "Rampa", "TRAP" to "Trapézio")
+        val names = linkedMapOf("SIN" to say(R.string.wave_sine), "SQU" to say(R.string.wave_square), "TRI" to say(R.string.wave_triangle), "HALF" to say(R.string.wave_half),
+            "POS" to say(R.string.wave_positive), "RAMP" to say(R.string.wave_ramp), "TRAP" to say(R.string.wave_trapezoid))
         fun shapes(kind: String) = when (kind) {
             "PIN" -> listOf("SQU")
             "AWG" -> listOf("SIN", "SQU", "RAMP", "TRAP")

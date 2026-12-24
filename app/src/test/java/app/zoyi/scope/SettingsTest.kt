@@ -25,7 +25,7 @@ class SettingsTest {
         val log = head + line(5000, 3700, 90) + line(10, 4000, 58, external = 1) + line(60, 3900, 60) + line(960, 3880, 55) + line(1860, 3850, 50)
         val b = Battery.parse(log + "1920,38")!!
         assertEquals(50, b.percent); assertEquals(3.85, b.volts, 1e-9); assertTrue(b.measured); assertEquals(150, b.minutes)
-        assertEquals("2 h 30", Battery.duration(150))
+        assertEquals("2 h 30 min", Battery.duration(150))
         val charging = Battery.parse(log + line(1920, 4000, 51, external = 1))!!
         assertEquals(PowerSource.Charging, charging.source); assertNull(charging.minutes)
         assertEquals(PowerSource.Full, Battery.parse(head + line(9, 4200, 100, 1, 1))!!.source)
@@ -33,9 +33,15 @@ class SettingsTest {
     }
 
     @Test fun labels() {
-        fun s(path: String, value: String) = DeviceSetting(path, value, emptyList()).label(value)
+        val portuguese = Texts("values-pt")
+        val english = Texts("values")
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.forLanguageTag("pt-BR"))
+        fun s(path: String, value: String) = portuguese.of(DeviceSetting(path, value, emptyList()).label(value))
+        assertEquals("Never", english.of(DeviceSetting("power_off_minutes", "0", emptyList()).label("0")))
         assertEquals("65 %", s("display.brightness", "65")); assertEquals("Nunca", s("power_off_minutes", "0"))
         assertEquals("1,5 s", s("hold_ms", "1500")); assertEquals("2 s", s("hold_ms", "2000"))
+        java.util.Locale.setDefault(before)
         assertEquals("Automático", s("usb.controller", "\"auto\"")); assertEquals("8 mil", s("scope.record_points", "8192"))
         assertEquals("Só quando muda o borne", s("multimeter.lead_notice", "1"))
         assertNull(SettingInfo.page("NAN"))
@@ -50,7 +56,7 @@ class SettingsTest {
         @Volatile var log: String? = null
         private var error = 0
         private var data: (ByteArray) -> Unit = {}
-        override suspend fun open(onData: (ByteArray) -> Unit, onClosed: (String) -> Unit) { data = onData }
+        override suspend fun open(onData: (ByteArray) -> Unit, onClosed: (Say) -> Unit) { data = onData }
         override fun close() {}
         override suspend fun write(data: ByteArray) = String(data).trim().split('\n').forEach { l -> answer(l)?.let { this.data((it + "\n").toByteArray()) } }
         private fun answer(l: String): String? {
@@ -88,7 +94,7 @@ class SettingsTest {
         val skew = AtomicLong()
         val m = Meter { System.currentTimeMillis() + skew.get() }
         val refused = synchronizedList(ArrayList<String>())
-        val watch = launch { m.notices.collect { refused += it } }
+        val watch = launch { m.notices.collect { refused += it.toString() } }
         fake.log = head + line(60, 3900, 60)
         val job = launch { m.run(fake) }
         try {
@@ -126,7 +132,7 @@ class SettingsTest {
         runBlocking(Dispatchers.Default) {
             val m = Meter()
             val refused = synchronizedList(ArrayList<String>())
-            val watch = launch { m.notices.collect { refused += it } }
+            val watch = launch { m.notices.collect { refused += it.toString() } }
             val job = launch { m.run(TcpTransport(SocketFactory.getDefault(), target.substringBefore(':'), target.substringAfter(':').toInt())) }
             try {
                 m.mode.until("mode") { it.isNotEmpty() }

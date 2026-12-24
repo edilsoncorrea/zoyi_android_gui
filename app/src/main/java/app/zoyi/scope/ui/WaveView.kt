@@ -1,5 +1,6 @@
 package app.zoyi.scope.ui
 
+import app.zoyi.scope.R
 import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.PorterDuff
@@ -181,6 +182,9 @@ fun WaveView(
     measures: Map<Int, Measures>, channels: Int, selected: Int, decoded: Decoded?, modifier: Modifier = Modifier,
 ) {
     val measurer = rememberTextMeasurer(cacheSize = 64)
+    val noChannel = tr(R.string.no_channel_on)
+    val waiting = tr(R.string.waiting_signal)
+    val fineText = tr(R.string.fine_control)
     val haptic = LocalHapticFeedback.current
     val afterglow = remember { Afterglow() }
     var grip by remember { mutableStateOf<Grip?>(null) }
@@ -323,9 +327,9 @@ fun WaveView(
             if (decoded != null) drawEvents(plot, decoded, measurer)
         }
         drawTags(plot, channels, selected, measurer)
-        drawCursors(plot, cursors, grip, fine, measurer)
+        drawCursors(plot, cursors, grip, if (fine) fineText else null, measurer)
         (grip as? Grip.One)?.let { drawLens(plot, cursors, it.cursor, paths) }
-        if (frame == null) label(measurer, if (scope.channels.take(channels).none { it.on }) "Nenhum canal ligado" else "Aguardando o sinal", plot.area.center, Ink.dim, centered = true)
+        if (frame == null) label(measurer, if (scope.channels.take(channels).none { it.on }) noChannel else waiting, plot.area.center, Ink.dim, centered = true)
     }
 }
 
@@ -382,7 +386,7 @@ private fun DrawScope.drawTags(plot: Plot, channels: Int, selected: Int, m: Text
     drawPath(Path().apply { moveTo(p.x - 8 * density, p.y - 7 * density); lineTo(p.x + 8 * density, p.y - 7 * density); lineTo(p.x, p.y + 9 * density); close() }, Ink.trigger)
 }
 
-private fun DrawScope.drawCursors(plot: Plot, c: Cursors, grip: Grip?, fine: Boolean, m: TextMeasurer) {
+private fun DrawScope.drawCursors(plot: Plot, c: Cursors, grip: Grip?, fine: String?, m: TextMeasurer) {
     val a = plot.area
     val dash = PathEffect.dashPathEffect(floatArrayOf(7 * density, 4 * density))
     val dark = Color(0xFF04101F)
@@ -430,7 +434,7 @@ private fun DrawScope.drawCursors(plot: Plot, c: Cursors, grip: Grip?, fine: Boo
         drawLine(Ink.level, Offset(b.x, plot.y(c.channel, c.vA).coerceIn(a.top, a.bottom)), Offset(b.x, plot.y(c.channel, c.vB).coerceIn(a.top, a.bottom)), density)
         label(m, "Δ ${si(abs(c.dv), "V")}", b, dark, Ink.level, centered = true)
     }
-    if (fine && grip != null) label(m, "ajuste fino", Offset(a.center.x, a.bottom - 14 * density), Ink.text, Ink.panel, centered = true)
+    if (fine != null && grip != null) label(m, fine, Offset(a.center.x, a.bottom - 14 * density), Ink.text, Ink.panel, centered = true)
 }
 
 /** The trace four times larger around the cursor, on the side away from the finger. */

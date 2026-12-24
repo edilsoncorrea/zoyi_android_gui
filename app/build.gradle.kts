@@ -28,6 +28,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    androidResources { generateLocaleConfig = true }
     testOptions.unitTests.all {
         // ZOYI_SIM=host:port runs the tests that talk to a simulator.
         it.environment("ZOYI_SIM", System.getenv("ZOYI_SIM") ?: "")

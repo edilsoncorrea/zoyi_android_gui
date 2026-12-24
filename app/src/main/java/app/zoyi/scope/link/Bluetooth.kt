@@ -1,5 +1,8 @@
 package app.zoyi.scope.link
 
+import app.zoyi.scope.R
+import app.zoyi.scope.core.Say
+import app.zoyi.scope.core.say
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
@@ -43,14 +46,14 @@ data class Found(val address: String, val name: String, val signal: Int?)
 fun scanMeters(context: Context): Flow<Found> = callbackFlow {
     val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
     val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
-    if (scanner == null) { close(LinkClosed("o Bluetooth do celular está desligado")); return@callbackFlow }
+    if (scanner == null) { close(LinkClosed(say(R.string.bluetooth_off))); return@callbackFlow }
     val callback = object : ScanCallback() {
         override fun onScanResult(type: Int, r: ScanResult) {
             val name = r.scanRecord?.deviceName ?: r.device.name
             val ours = r.scanRecord?.serviceUuids?.any { it.uuid == SERVICE } == true || name?.startsWith("OpenOSC") == true
             if (ours) trySend(Found(r.device.address, name ?: r.device.address, r.rssi))
         }
-        override fun onScanFailed(code: Int) { close(LinkClosed("a busca Bluetooth falhou ($code)")) }
+        override fun onScanFailed(code: Int) { close(LinkClosed(say(R.string.scan_failed, code))) }
     }
     // A meter that Android itself keeps connected stops advertising, so a scan alone would never show it.
     for (d in adapter.bondedDevices.orEmpty()) d.name?.takeIf { it.startsWith("OpenOSC") }?.let { trySend(Found(d.address, it, null)) }
@@ -60,7 +63,7 @@ fun scanMeters(context: Context): Flow<Found> = callbackFlow {
 
 /** Nordic UART over an encrypted link: the meter shows a PIN the first time. */
 @SuppressLint("MissingPermission")
-class BleTransport(private val context: Context, private val address: String, private val status: (String) -> Unit) : Transport {
+class BleTransport(private val context: Context, private val address: String, private val status: (Say) -> Unit) : Transport {
     override val slow = true
     private var gatt: BluetoothGatt? = null
     private var chunk = 20
@@ -74,11 +77,11 @@ class BleTransport(private val context: Context, private val address: String, pr
     @Volatile private var sized = CompletableDeferred<Boolean>()
     @Volatile private var bonded = CompletableDeferred<Boolean>()
     @Volatile private var pinAsked = false
-    @Volatile private var lost: String? = null
+    @Volatile private var lost: Say? = null
 
-    override suspend fun open(onData: (ByteArray) -> Unit, onClosed: (String) -> Unit) {
+    override suspend fun open(onData: (ByteArray) -> Unit, onClosed: (Say) -> Unit) {
         val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-        if (adapter?.isEnabled != true) throw LinkClosed("o Bluetooth do celular está desligado")
+        if (adapter?.isEnabled != true) throw LinkClosed(say(R.string.bluetooth_off))
         val device = adapter.getRemoteDevice(address)
         listenBond(device)
         repeat(ATTEMPTS) { attempt ->
@@ -94,7 +97,7 @@ class BleTransport(private val context: Context, private val address: String, pr
      * One connection. False when the packet size was not agreed: the meter may then send answers longer than
      * the phone accepts, and those are lost in silence. The [last] attempt goes on anyway.
      */
-    private suspend fun attach(device: BluetoothDevice, last: Boolean, onData: (ByteArray) -> Unit, onClosed: (String) -> Unit): Boolean {
+    private suspend fun attach(device: BluetoothDevice, last: Boolean, onData: (ByteArray) -> Unit, onClosed: (Say) -> Unit): Boolean {
         connected = CompletableDeferred(); discovered = CompletableDeferred(); enabled = CompletableDeferred()
         written = CompletableDeferred(); sized = CompletableDeferred()
         lost = null
@@ -103,9 +106,9 @@ class BleTransport(private val context: Context, private val address: String, pr
             override fun onConnectionStateChange(g: BluetoothGatt, code: Int, state: Int) {
                 if (gatt != null && g !== gatt) return // an attempt already given up
                 if (state == BluetoothProfile.STATE_CONNECTED && code == BluetoothGatt.GATT_SUCCESS) connected.complete(Unit)
-                else if (state == BluetoothProfile.STATE_DISCONNECTED) end("o Bluetooth desconectou" + if (code != 0) " (código $code)" else "")
+                else if (state == BluetoothProfile.STATE_DISCONNECTED) end(if (code != 0) say(R.string.bluetooth_dropped_code, code) else say(R.string.bluetooth_dropped))
             }
-            private fun end(why: String) {
+            private fun end(why: Say) {
                 lost = why
                 val error = LinkClosed(why)
                 listOf(connected, discovered, enabled, written, sized).forEach { it.completeExceptionally(error) }
@@ -127,29 +130,28 @@ class BleTransport(private val context: Context, private val address: String, pr
                 if (Build.VERSION.SDK_INT < 33 && c.uuid == FROM_METER) c.value?.let { onData(it.copyOf()) }
             }
         }
-        status("conectando")
-        val g = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE) ?: throw LinkClosed("o Bluetooth recusou a conexão")
+        status(say(R.string.connecting))
+        val g = device.connectGatt(context, false, callback, BluetoothDevice.TRANSPORT_LE) ?: throw LinkClosed(say(R.string.bluetooth_refused))
         gatt = g
-        step(20_000, "o aparelho não respondeu") { connected.await() }
+        step(20_000, say(R.string.no_answer_device)) { connected.await() }
         if (device.bondState != BluetoothDevice.BOND_BONDED) {
-            status("pareando")
+            status(say(R.string.pairing))
             if (device.bondState == BluetoothDevice.BOND_NONE) device.createBond()
             val paired = withTimeoutOrNull(90_000) { bonded.await() }
             // A module that still keeps an older pairing ignores the request: the phone gives up without ever asking the PIN.
             if (paired != true) throw LinkClosed(
-                if (pinAsked) "o pareamento não terminou. Confira o PIN na tela do multímetro e tente de novo"
-                else "a placa não aceitou parear. No multímetro, em Settings > Wireless Module > Bluetooth, " +
-                    "desligue e ligue o Bluetooth LE e tente de novo em até 1 minuto")
+                if (pinAsked) say(R.string.pairing_failed)
+                else say(R.string.pairing_ignored))
             delay(500) // some phones drop the first request right after pairing
         }
-        status("preparando")
+        status(say(R.string.preparing))
         g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH)
         delay(600) // a paired link is still turning encryption on, and a size request in the middle of it fails
         val agreed = g.requestMtu(247) && withTimeoutOrNull(3000) { sized.await() } == true
         if (!agreed && !last) return false
-        if (!g.discoverServices()) throw LinkClosed("o Bluetooth não listou os serviços")
-        step(15_000, "o Bluetooth não listou os serviços") { discovered.await() }
-        val output = g.getService(SERVICE)?.getCharacteristic(FROM_METER) ?: throw LinkClosed("este aparelho não tem a comunicação do OpenOSC")
+        if (!g.discoverServices()) throw LinkClosed(say(R.string.no_services))
+        step(15_000, say(R.string.no_services)) { discovered.await() }
+        val output = g.getService(SERVICE)?.getCharacteristic(FROM_METER) ?: throw LinkClosed(say(R.string.no_openosc))
         g.setCharacteristicNotification(output, true)
         enable(g, output)
         g.setPreferredPhy(BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_OPTION_NO_PREFERRED)
@@ -157,21 +159,21 @@ class BleTransport(private val context: Context, private val address: String, pr
     }
 
     private suspend fun enable(g: BluetoothGatt, output: BluetoothGattCharacteristic) {
-        val switch = output.getDescriptor(NOTIFY) ?: throw LinkClosed("este aparelho não envia dados por Bluetooth")
+        val switch = output.getDescriptor(NOTIFY) ?: throw LinkClosed(say(R.string.no_ble_data))
         repeat(3) { attempt ->
             enabled = CompletableDeferred()
             val value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
             val sent = if (Build.VERSION.SDK_INT >= 33) g.writeDescriptor(switch, value) == BluetoothStatusCodes.SUCCESS
             else @Suppress("DEPRECATION") { switch.value = value; g.writeDescriptor(switch) }
-            if (sent && step(30_000, "o aparelho não aceitou enviar dados") { enabled.await() } == BluetoothGatt.GATT_SUCCESS) return
+            if (sent && step(30_000, say(R.string.no_notifications)) { enabled.await() } == BluetoothGatt.GATT_SUCCESS) return
             delay(400L * (attempt + 1))
         }
-        throw LinkClosed("o aparelho recusou o Bluetooth. Remova-o nos ajustes de Bluetooth do celular e pareie de novo")
+        throw LinkClosed(say(R.string.ble_pair_again))
     }
 
     override suspend fun write(data: ByteArray) {
-        val g = gatt ?: throw LinkClosed("não conectado")
-        val input = g.getService(SERVICE)?.getCharacteristic(TO_METER) ?: throw LinkClosed("não conectado")
+        val g = gatt ?: throw LinkClosed(say(R.string.not_connected))
+        val input = g.getService(SERVICE)?.getCharacteristic(TO_METER) ?: throw LinkClosed(say(R.string.not_connected))
         // The Wireless Module takes acknowledged writes only: the answer tells that it had room for the command.
         val type = if (input.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
         else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
@@ -193,15 +195,15 @@ class BleTransport(private val context: Context, private val address: String, pr
                 if (sent) break
                 delay(10) // another operation is still in progress
             }
-            if (!sent) throw LinkClosed("o Bluetooth não enviou o comando")
-            val code = step(5000, "o Bluetooth não enviou o comando") { written.await() }
+            if (!sent) throw LinkClosed(say(R.string.ble_not_sent))
+            val code = step(5000, say(R.string.ble_not_sent)) { written.await() }
             if (code == MODULE_FULL && full++ < 100) { delay(20); continue } // nothing of this part was taken
-            if (code != BluetoothGatt.GATT_SUCCESS) throw LinkClosed("o aparelho não aceitou o comando (código $code)")
+            if (code != BluetoothGatt.GATT_SUCCESS) throw LinkClosed(say(R.string.command_not_taken, code))
             at += part.size
         }
     }
 
-    private suspend fun <T : Any> step(ms: Long, failure: String, wait: suspend () -> T): T =
+    private suspend fun <T : Any> step(ms: Long, failure: Say, wait: suspend () -> T): T =
         withTimeoutOrNull(ms) { wait() } ?: throw LinkClosed(lost ?: failure)
 
     private fun listenBond(device: BluetoothDevice) {
@@ -213,7 +215,7 @@ class BleTransport(private val context: Context, private val address: String, pr
                     val kind = intent.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, -1)
                     if (kind == BluetoothDevice.PAIRING_VARIANT_PIN || kind == PAIRING_VARIANT_PASSKEY) {
                         pinAsked = true
-                        status("digite o PIN que o multímetro mostra")
+                        status(say(R.string.enter_pin))
                     }
                     return
                 }
